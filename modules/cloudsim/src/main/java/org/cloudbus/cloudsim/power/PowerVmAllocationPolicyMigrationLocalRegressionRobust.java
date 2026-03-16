@@ -9,8 +9,10 @@
 package org.cloudbus.cloudsim.power;
 
 import java.util.List;
+import java.util.Set;
 
 import org.cloudbus.cloudsim.Host;
+import org.cloudbus.cloudsim.Vm;
 import org.cloudbus.cloudsim.util.MathUtil;
 
 /**
@@ -32,6 +34,7 @@ import org.cloudbus.cloudsim.util.MathUtil;
  */
 public class PowerVmAllocationPolicyMigrationLocalRegressionRobust extends
 		PowerVmAllocationPolicyMigrationLocalRegression {
+	private FrbsMetaScheduler metaScheduler;
 
 	/**
 	 * Instantiates a new PowerVmAllocationPolicyMigrationLocalRegressionRobust.
@@ -56,6 +59,7 @@ public class PowerVmAllocationPolicyMigrationLocalRegressionRobust extends
 				schedulingInterval,
 				fallbackVmAllocationPolicy,
 				utilizationThreshold);
+		this.metaScheduler = new FrbsMetaScheduler();
 	}
 
 	/**
@@ -73,6 +77,7 @@ public class PowerVmAllocationPolicyMigrationLocalRegressionRobust extends
 			double schedulingInterval,
 			PowerVmAllocationPolicyMigrationAbstract fallbackVmAllocationPolicy) {
 		super(hostList, vmSelectionPolicy, safetyParameter, schedulingInterval, fallbackVmAllocationPolicy);
+		this.metaScheduler = new FrbsMetaScheduler();
 	}
 
 	/**
@@ -84,6 +89,43 @@ public class PowerVmAllocationPolicyMigrationLocalRegressionRobust extends
 	@Override
 	protected double[] getParameterEstimates(double[] utilizationHistoryReversed) {
 		return MathUtil.getRobustLoessParameterEstimates(utilizationHistoryReversed);
+	}
+
+	//DSE: He tenido que sobreescribir este metodo (q nor malmente no lo esta) para anadir la rotacion de los DCs
+	//Esto hay que hacerlo bien y es creando una nueva clase de IQR q herede de la absract y q no la modifique
+
+	@Override
+	public PowerHost findHostForVm(Vm vm, Set<? extends Host> excludedHosts) {
+		double minPower = Double.MAX_VALUE;
+		PowerHost allocatedHost = null;
+		//Aplicamos la rotacion de los porcentajes de energia renovable
+		List<RenewableCloudDataCenter> availableCdCList = super.getRenewableCloudDataCentersList();
+		List<RenewablePowerHost> l = metaScheduler.rotateRenewableEnergyForNonFuzzyAlgorithms(availableCdCList);
+
+		for (PowerHost host : l) {
+			//for (PowerHost host : this.<PowerHost> getHostList()) {
+			if (excludedHosts.contains(host)) {
+				continue;
+			}
+			if (host.isSuitableForVm(vm)) {
+				if (getUtilizationOfCpuMips(host) != 0 && isHostOverUtilizedAfterAllocation(host, vm)) {
+					continue;
+				}
+
+				try {
+					double powerAfterAllocation = getPowerAfterAllocation(host, vm);
+					if (powerAfterAllocation != -1) {
+						double powerDiff = powerAfterAllocation - host.getPower();
+						if (powerDiff < minPower) {
+							minPower = powerDiff;
+							allocatedHost = host;
+						}
+					}
+				} catch (Exception e) {
+				}
+			}
+		}
+		return allocatedHost;
 	}
 
 }

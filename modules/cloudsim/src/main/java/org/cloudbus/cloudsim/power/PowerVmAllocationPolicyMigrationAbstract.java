@@ -8,13 +8,8 @@
 
 package org.cloudbus.cloudsim.power;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
+import java.util.stream.Collectors;
 
 import org.cloudbus.cloudsim.Host;
 import org.cloudbus.cloudsim.HostDynamicWorkload;
@@ -27,20 +22,21 @@ import org.cloudbus.cloudsim.util.ExecutionTimeMeasurer;
 /**
  * An abstract power-aware VM allocation policy that dynamically optimizes the VM
  * allocation (placement) using migration.
- * 
+ *
  * <br/>If you are using any algorithms, policies or workload included in the power package please cite
  * the following paper:<br/>
- * 
+ *
  * <ul>
  * <li><a href="http://dx.doi.org/10.1002/cpe.1867">Anton Beloglazov, and Rajkumar Buyya, "Optimal Online Deterministic Algorithms and Adaptive
  * Heuristics for Energy and Performance Efficient Dynamic Consolidation of Virtual Machines in
  * Cloud Data Centers", Concurrency and Computation: Practice and Experience (CCPE), Volume 24,
  * Issue 13, Pages: 1397-1420, John Wiley & Sons, Ltd, New York, USA, 2012</a>
  * </ul>
- * 
+ *
  * @author Anton Beloglazov
  * @since CloudSim Toolkit 3.0
- */
+ * Modified by Doraid Seddiki
+  */
 public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAllocationPolicyAbstract {
 
 	/** The vm selection policy. */
@@ -48,7 +44,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/** A list of maps between a VM and the host where it is place.
          * @todo This list of map is implemented in the worst way.
-         * It should be used just a Map<Vm, Host> to find out 
+         * It should be used just a Map<Vm, Host> to find out
          * what PM is hosting a given VM.
          */
 	private final List<Map<String, Object>> savedAllocation = new ArrayList<Map<String, Object>>();
@@ -57,46 +53,46 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
          where each key is a host id and each value is the CPU utilization percentage history.*/
 	private final Map<Integer, List<Double>> utilizationHistory = new HashMap<Integer, List<Double>>();
 
-	/** 
-         * The metric history. 
+	/**
+         * The metric history.
          * @todo the map stores different data. Sometimes it stores the upper threshold,
          * other it stores utilization threshold or predicted utilization, that
          * is very confusing.
          */
 	private final Map<Integer, List<Double>> metricHistory = new HashMap<Integer, List<Double>>();
 
-	/** The time when entries in each history list was added. 
+	/** The time when entries in each history list was added.
          * All history lists are updated at the same time.
          */
 	private final Map<Integer, List<Double>> timeHistory = new HashMap<Integer, List<Double>>();
 
-	/** The history of time spent in VM selection 
-         * every time the optimization of VM allocation method is called. 
-         * @see #optimizeAllocation(java.util.List) 
+	/** The history of time spent in VM selection
+         * every time the optimization of VM allocation method is called.
+         * @see #optimizeAllocation(java.util.List)
          */
 	private final List<Double> executionTimeHistoryVmSelection = new LinkedList<Double>();
 
-	/** The history of time spent in host selection 
-         * every time the optimization of VM allocation method is called. 
-         * @see #optimizeAllocation(java.util.List) 
+	/** The history of time spent in host selection
+         * every time the optimization of VM allocation method is called.
+         * @see #optimizeAllocation(java.util.List)
          */
 	private final List<Double> executionTimeHistoryHostSelection = new LinkedList<Double>();
 
-	/** The history of time spent in VM reallocation 
-         * every time the optimization of VM allocation method is called. 
-         * @see #optimizeAllocation(java.util.List) 
+	/** The history of time spent in VM reallocation
+         * every time the optimization of VM allocation method is called.
+         * @see #optimizeAllocation(java.util.List)
          */
 	private final List<Double> executionTimeHistoryVmReallocation = new LinkedList<Double>();
 
-	/** The history of total time spent in every call of the 
-         * optimization of VM allocation method. 
-         * @see #optimizeAllocation(java.util.List) 
+	/** The history of total time spent in every call of the
+         * optimization of VM allocation method.
+         * @see #optimizeAllocation(List)
          */
 	private final List<Double> executionTimeHistoryTotal = new LinkedList<Double>();
 
 	/**
 	 * Instantiates a new PowerVmAllocationPolicyMigrationAbstract.
-	 * 
+	 *
 	 * @param hostList the host list
 	 * @param vmSelectionPolicy the vm selection policy
 	 */
@@ -109,9 +105,9 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Optimize allocation of the VMs according to current utilization.
-	 * 
+	 *
 	 * @param vmList the vm list
-	 * 
+	 *
 	 * @return the array list< hash map< string, object>>
 	 */
 	@Override
@@ -150,7 +146,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets the migration map from under utilized hosts.
-	 * 
+	 *
 	 * @param overUtilizedHosts the over utilized hosts
 	 * @return the migration map from under utilized hosts
 	 */
@@ -215,7 +211,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Prints the over utilized hosts.
-	 * 
+	 *
 	 * @param overUtilizedHosts the over utilized hosts
 	 */
 	protected void printOverUtilizedHosts(List<PowerHostUtilizationHistory> overUtilizedHosts) {
@@ -233,7 +229,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
          * and that will not be overloaded after placing the VM on it.
          * The selected host will be that one with most efficient
          * power usage for the given VM.
-	 * 
+	 *
 	 * @param vm the VM
 	 * @param excludedHosts the excluded hosts
 	 * @return the host found to host the VM
@@ -269,9 +265,9 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Checks if a host will be over utilized after placing of a candidate VM.
-	 * 
+	 *
 	 * @param host the host to verify
-	 * @param vm the candidate vm 
+	 * @param vm the candidate vm
 	 * @return true, if the host will be over utilized after VM placement; false otherwise
 	 */
 	protected boolean isHostOverUtilizedAfterAllocation(PowerHost host, Vm vm) {
@@ -294,7 +290,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Extracts the host list from a migration map.
-	 * 
+	 *
 	 * @param migrationMap the migration map
 	 * @return the list
 	 */
@@ -308,7 +304,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets a new vm placement considering the list of VM to migrate.
-	 * 
+	 *
 	 * @param vmsToMigrate the list of VMs to migrate
 	 * @param excludedHosts the list of hosts that aren't selected as destination hosts
 	 * @return the new vm placement map
@@ -335,7 +331,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets the new vm placement from under utilized host.
-	 * 
+	 *
 	 * @param vmsToMigrate the list of VMs to migrate
 	 * @param excludedHosts the list of hosts that aren't selected as destination hosts
 	 * @return the new vm placement from under utilized host
@@ -369,7 +365,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets the VMs to migrate from hosts.
-	 * 
+	 *
 	 * @param overUtilizedHosts the over utilized hosts
 	 * @return the VMs to migrate from hosts
 	 */
@@ -394,7 +390,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets the VMs to migrate from under utilized host.
-	 * 
+	 *
 	 * @param host the host
 	 * @return the vms to migrate from under utilized host
 	 */
@@ -410,7 +406,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets the over utilized hosts.
-	 * 
+	 *
 	 * @return the over utilized hosts
 	 */
 	protected List<PowerHostUtilizationHistory> getOverUtilizedHosts() {
@@ -425,7 +421,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets the switched off hosts.
-	 * 
+	 *
 	 * @return the switched off hosts
 	 */
 	protected List<PowerHost> getSwitchedOffHosts() {
@@ -440,7 +436,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets the most under utilized host.
-	 * 
+	 *
 	 * @param excludedHosts the excluded hosts
 	 * @return the most under utilized host
 	 */
@@ -463,7 +459,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Checks whether all VMs of a given host are in migration.
-	 * 
+	 *
 	 * @param host the host
 	 * @return true, if successful
 	 */
@@ -481,7 +477,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Checks if host is over utilized.
-	 * 
+	 *
 	 * @param host the host
 	 * @return true, if the host is over utilized; false otherwise
 	 */
@@ -489,7 +485,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Adds an entry for each history map of a host.
-	 * 
+	 *
 	 * @param host the host to add metric history entries
 	 * @param metric the metric to be added to the metric history map
 	 */
@@ -553,10 +549,10 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 	/**
 	 * Gets the power consumption of a host after placement of a candidate VM.
          * The VM is not in fact placed at the host.
-	 * 
+	 *
 	 * @param host the host
 	 * @param vm the candidate vm
-	 * 
+	 *
 	 * @return the power after allocation
 	 */
 	protected double getPowerAfterAllocation(PowerHost host, Vm vm) {
@@ -575,10 +571,10 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
          * The VM is not in fact placed at the host.
          * We assume that load is balanced between PEs. The only
 	 * restriction is: VM's max MIPS < PE's MIPS
-	 * 
+	 *
 	 * @param host the host
 	 * @param vm the vm
-	 * 
+	 *
 	 * @return the power after allocation
 	 */
 	protected double getMaxUtilizationAfterAllocation(PowerHost host, Vm vm) {
@@ -588,7 +584,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 		double pePotentialUtilization = hostPotentialUtilizationMips / host.getTotalMips();
 		return pePotentialUtilization;
 	}
-	
+
 	/**
 	 * Gets the utilization of the CPU in MIPS for the current potentially allocated VMs.
 	 *
@@ -610,7 +606,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets the saved allocation.
-	 * 
+	 *
 	 * @return the saved allocation
 	 */
 	protected List<Map<String, Object>> getSavedAllocation() {
@@ -619,7 +615,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Sets the vm selection policy.
-	 * 
+	 *
 	 * @param vmSelectionPolicy the new vm selection policy
 	 */
 	protected void setVmSelectionPolicy(PowerVmSelectionPolicy vmSelectionPolicy) {
@@ -628,7 +624,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets the vm selection policy.
-	 * 
+	 *
 	 * @return the vm selection policy
 	 */
 	protected PowerVmSelectionPolicy getVmSelectionPolicy() {
@@ -637,7 +633,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets the utilization history.
-	 * 
+	 *
 	 * @return the utilization history
 	 */
 	public Map<Integer, List<Double>> getUtilizationHistory() {
@@ -646,7 +642,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets the metric history.
-	 * 
+	 *
 	 * @return the metric history
 	 */
 	public Map<Integer, List<Double>> getMetricHistory() {
@@ -655,7 +651,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets the time history.
-	 * 
+	 *
 	 * @return the time history
 	 */
 	public Map<Integer, List<Double>> getTimeHistory() {
@@ -664,7 +660,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets the execution time history vm selection.
-	 * 
+	 *
 	 * @return the execution time history vm selection
 	 */
 	public List<Double> getExecutionTimeHistoryVmSelection() {
@@ -673,7 +669,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets the execution time history host selection.
-	 * 
+	 *
 	 * @return the execution time history host selection
 	 */
 	public List<Double> getExecutionTimeHistoryHostSelection() {
@@ -682,7 +678,7 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets the execution time history vm reallocation.
-	 * 
+	 *
 	 * @return the execution time history vm reallocation
 	 */
 	public List<Double> getExecutionTimeHistoryVmReallocation() {
@@ -691,11 +687,29 @@ public abstract class PowerVmAllocationPolicyMigrationAbstract extends PowerVmAl
 
 	/**
 	 * Gets the execution time history total.
-	 * 
+	 *
 	 * @return the execution time history total
 	 */
 	public List<Double> getExecutionTimeHistoryTotal() {
 		return executionTimeHistoryTotal;
+	}
+
+	/**
+	 * Modelo de datacenters renovables donde cada uno contiene un scheduler
+	 * que controla un numero dado de hosts y tiene asignada una cierta capacidad
+	 * de energia renovable (%)
+	 * @return List<RenewableCloudDataCenter>
+	 */
+	public List<RenewableCloudDataCenter> getRenewableCloudDataCentersList() {
+		List<RenewableCloudDataCenter> datacenters = new ArrayList<>();
+		Map<String, List<RenewablePowerHost>> RCDCList
+				= getHostList().stream().map(host -> (RenewablePowerHost) host)
+				.sorted((o1, o2) -> o1.getClusterName().compareTo(o2.getClusterName()))
+				.collect(Collectors.groupingBy(r -> r.getClusterName()));
+		Map<String, List<RenewablePowerHost>> sortedMap = new TreeMap<String, List<RenewablePowerHost>>(RCDCList);
+		sortedMap.forEach((s, renewablePowerHosts) ->
+				datacenters.add(new RenewableCloudDataCenter(new RenewableCdcScheduler(renewablePowerHosts) , renewablePowerHosts, renewablePowerHosts.get(0).getHostRenewableEnergyPercentage())));
+		return datacenters;
 	}
 
 }

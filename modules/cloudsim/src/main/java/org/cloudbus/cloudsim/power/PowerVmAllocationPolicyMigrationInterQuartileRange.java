@@ -9,6 +9,7 @@
 package org.cloudbus.cloudsim.power;
 
 import java.util.List;
+import java.util.Set;
 
 import org.cloudbus.cloudsim.Host;
 import org.cloudbus.cloudsim.Log;
@@ -34,6 +35,8 @@ import org.cloudbus.cloudsim.util.MathUtil;
  */
 public class PowerVmAllocationPolicyMigrationInterQuartileRange extends
 		PowerVmAllocationPolicyMigrationAbstract {
+
+	private FrbsMetaScheduler metaScheduler;
 
 	/** The safety parameter in percentage (at scale from 0 to 1).
          * It is a tuning parameter used by the allocation policy to 
@@ -90,6 +93,7 @@ public class PowerVmAllocationPolicyMigrationInterQuartileRange extends
 		super(hostList, vmSelectionPolicy);
 		setSafetyParameter(safetyParameter);
 		setFallbackVmAllocationPolicy(fallbackVmAllocationPolicy);
+		this.metaScheduler = new FrbsMetaScheduler();
 	}
 
 	/**
@@ -171,5 +175,43 @@ public class PowerVmAllocationPolicyMigrationInterQuartileRange extends
 	public PowerVmAllocationPolicyMigrationAbstract getFallbackVmAllocationPolicy() {
 		return fallbackVmAllocationPolicy;
 	}
+
+	//DSE: He tenido que sobreescribir este metodo (q nor malmente no lo esta) para anadir la rotacion de los DCs
+	//Esto hay que hacerlo bien y es creando una nueva clase de IQR q herede de la absract y q no la modifique
+
+	@Override
+	public PowerHost findHostForVm(Vm vm, Set<? extends Host> excludedHosts) {
+		double minPower = Double.MAX_VALUE;
+		PowerHost allocatedHost = null;
+		//Aplicamos la rotacion de los porcentajes de energia renovable
+		List<RenewableCloudDataCenter> availableCdCList = super.getRenewableCloudDataCentersList();
+		List<RenewablePowerHost> l = metaScheduler.rotateRenewableEnergyForNonFuzzyAlgorithms(availableCdCList);
+
+		for (PowerHost host : l) {
+		//for (PowerHost host : this.<PowerHost> getHostList()) {
+			if (excludedHosts.contains(host)) {
+				continue;
+			}
+			if (host.isSuitableForVm(vm)) {
+				if (getUtilizationOfCpuMips(host) != 0 && isHostOverUtilizedAfterAllocation(host, vm)) {
+					continue;
+				}
+
+				try {
+					double powerAfterAllocation = getPowerAfterAllocation(host, vm);
+					if (powerAfterAllocation != -1) {
+						double powerDiff = powerAfterAllocation - host.getPower();
+						if (powerDiff < minPower) {
+							minPower = powerDiff;
+							allocatedHost = host;
+						}
+					}
+				} catch (Exception e) {
+				}
+			}
+		}
+		return allocatedHost;
+	}
+
 
 }

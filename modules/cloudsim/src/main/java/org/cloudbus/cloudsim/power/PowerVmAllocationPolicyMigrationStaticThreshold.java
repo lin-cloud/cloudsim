@@ -9,6 +9,7 @@
 package org.cloudbus.cloudsim.power;
 
 import java.util.List;
+import java.util.Set;
 
 import org.cloudbus.cloudsim.Host;
 import org.cloudbus.cloudsim.Vm;
@@ -31,6 +32,7 @@ import org.cloudbus.cloudsim.Vm;
  * @since CloudSim Toolkit 3.0
  */
 public class PowerVmAllocationPolicyMigrationStaticThreshold extends PowerVmAllocationPolicyMigrationAbstract {
+	private FrbsMetaScheduler metaScheduler;
 
 	/** The static host CPU utilization threshold to detect over utilization.
          * It is a percentage value from 0 to 1
@@ -50,6 +52,7 @@ public class PowerVmAllocationPolicyMigrationStaticThreshold extends PowerVmAllo
 			double utilizationThreshold) {
 		super(hostList, vmSelectionPolicy);
 		setUtilizationThreshold(utilizationThreshold);
+		this.metaScheduler = new FrbsMetaScheduler();
 	}
 
 	/**
@@ -86,5 +89,44 @@ public class PowerVmAllocationPolicyMigrationStaticThreshold extends PowerVmAllo
 	protected double getUtilizationThreshold() {
 		return utilizationThreshold;
 	}
+
+	@Override
+	public PowerHost findHostForVm(Vm vm, Set<? extends Host> excludedHosts) {
+		double minPower = Double.MAX_VALUE;
+		PowerHost allocatedHost = null;
+		/**
+		 DSE: Esta parte es nueva!
+		 Aplicamos la rotacion de los porcentajes de energia renovable
+		*/
+		List<RenewableCloudDataCenter> availableCdCList = super.getRenewableCloudDataCentersList();
+		List<RenewablePowerHost> l = metaScheduler.rotateRenewableEnergyForNonFuzzyAlgorithms(availableCdCList);
+
+		for (PowerHost host : l) {
+			//for (PowerHost host : this.<PowerHost> getHostList()) {
+			if (excludedHosts.contains(host)) {
+				continue;
+			}
+			if (host.isSuitableForVm(vm)) {
+				if (getUtilizationOfCpuMips(host) != 0 && isHostOverUtilizedAfterAllocation(host, vm)) {
+					continue;
+				}
+
+				try {
+					double powerAfterAllocation = getPowerAfterAllocation(host, vm);
+					if (powerAfterAllocation != -1) {
+						double powerDiff = powerAfterAllocation - host.getPower();
+						if (powerDiff < minPower) {
+							minPower = powerDiff;
+							allocatedHost = host;
+						}
+					}
+				} catch (Exception e) {
+				}
+			}
+		}
+		return allocatedHost;
+	}
+
+
 
 }

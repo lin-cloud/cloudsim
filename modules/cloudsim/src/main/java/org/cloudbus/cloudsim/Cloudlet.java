@@ -11,6 +11,7 @@ import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Objects;
 
 import org.cloudbus.cloudsim.core.CloudSim;
 
@@ -1634,4 +1635,21 @@ public class Cloudlet {
         return getUtilizationModelBw().getUtilization(time);
     }
 
+    /**
+     * Doraid Seddiki : Esto es para poder comparar las listas de cloudlets
+     * Todo: refactorizar esto en cuanto puedas a una clase especifica
+     */
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        Cloudlet cloudlet = (Cloudlet) o;
+        return cloudletId == cloudlet.cloudletId && userId == cloudlet.userId && cloudletLength == cloudlet.cloudletLength && cloudletFileSize == cloudlet.cloudletFileSize && cloudletOutputSize == cloudlet.cloudletOutputSize && numberOfPes == cloudlet.numberOfPes && status == cloudlet.status && Double.compare(cloudlet.execStartTime, execStartTime) == 0 && Double.compare(cloudlet.finishTime, finishTime) == 0 && reservationId == cloudlet.reservationId && record == cloudlet.record && index == cloudlet.index && classType == cloudlet.classType && netToS == cloudlet.netToS && vmId == cloudlet.vmId && Double.compare(cloudlet.costPerBw, costPerBw) == 0 && Double.compare(cloudlet.accumulatedBwCost, accumulatedBwCost) == 0 && Objects.equals(newline, cloudlet.newline) && Objects.equals(history, cloudlet.history) && Objects.equals(resList, cloudlet.resList) && Objects.equals(num, cloudlet.num) && Objects.equals(requiredFiles, cloudlet.requiredFiles);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(cloudletId, userId, cloudletLength, cloudletFileSize, cloudletOutputSize, numberOfPes, status, execStartTime, finishTime, reservationId, record, newline, history, resList, index, classType, netToS, num, vmId, costPerBw, accumulatedBwCost, requiredFiles);
+    }
 }
